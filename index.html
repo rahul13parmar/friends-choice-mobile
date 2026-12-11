@@ -48,6 +48,7 @@ h2{font-size:18px;margin:4px 0 12px}.empty{color:var(--muted);text-align:center;
 <div class="stat">आज का खर्च<b id="dashExpense">₹0</b></div>
 <div class="stat">अनुमानित लाभ<b id="dashProfit">₹0</b></div>
 <div class="stat">कुल रिपेयर जॉब<b id="sJobs">0</b></div>
+<div class="stat">आज के जॉब<b id="dashJobsToday">0</b></div>
 <div class="stat">कुल बकाया<b id="sDue">₹0</b></div>
 <div class="stat">प्राप्त भुगतान<b id="sPaid">₹0</b></div>
 <div class="stat">स्टॉक की लागत<b id="dashStock">₹0</b></div>
@@ -116,8 +117,9 @@ function recordDateKey(x){
 }
 function jobParts(j){if(Array.isArray(j.usedParts))return j.usedParts;if(j.usedPart)return [j.usedPart];return []}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function refreshDbFromStorage(){try{const latest=JSON.parse(localStorage.getItem(KEY)||'null');if(latest&&Array.isArray(latest.jobs)){db=latest;db.jobs=db.jobs||[];db.sales=db.sales||[];db.stock=db.stock||[];db.expenses=db.expenses||[];}}catch(e){console.warn('Could not refresh saved shop data',e)}}
 function money(n){return '₹'+Number(n||0).toLocaleString('en-IN')}
-function show(id,remember=true){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page===id));if(remember)localStorage.setItem('fcm_last_page_v1',id);if(id==='jobs')drawJobs()}
+function show(id,remember=true){if(id==='home'){refreshDbFromStorage();render()}document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page===id));if(remember)localStorage.setItem('fcm_last_page_v1',id);if(id==='jobs')drawJobs()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.page));
 function render(){
  const paid=db.jobs.reduce((s,j)=>s+(Number(j.paid)||0),0),due=db.jobs.reduce((s,j)=>s+Math.max(0,(Number(j.total)||0)-(Number(j.paid)||0)),0),exp=db.expenses.reduce((s,e)=>s+(Number(e.amount)||0),0);
@@ -143,6 +145,7 @@ function renderDashboard(){
  const estimatedProfit=(repairBilled-repairPartsCost)+salesProfit-expenseTotal;
  document.getElementById('dashDate').textContent=new Date().toLocaleDateString('hi-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  document.getElementById('dashRevenue').textContent=money(revenue);
+ document.getElementById('dashJobsToday').textContent=jobsToday.length;
  document.getElementById('dashSales').textContent=money(salesTotal);
  document.getElementById('dashRepair').textContent=money(repairBilled);
  document.getElementById('dashExpense').textContent=money(expenseTotal);
@@ -252,6 +255,8 @@ exportBtn.onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'appl
 importFile.onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.jobs)||!Array.isArray(x.stock)||!Array.isArray(x.expenses))throw 0;if(confirm('मौजूदा डेटा की जगह बैकअप डेटा लोड करें?')){db=x;save();alert('बैकअप वापस आ गया।')}}catch{alert('यह बैकअप फाइल सही नहीं है।')}};
 let installPrompt;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;installBtn.hidden=false});installBtn.onclick=async()=>{if(installPrompt){installPrompt.prompt();installPrompt=null}else alert('Chrome मेन्यू ⋮ से Add to Home screen चुनें।')};
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').then(r=>r.update()).catch(()=>{});
+window.addEventListener('storage',e=>{if(e.key===KEY){refreshDbFromStorage();render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshDbFromStorage();render()}});
 addRepairPartRow();
 jobSearch.value='';
 render();
