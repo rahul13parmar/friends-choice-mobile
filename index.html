@@ -20,7 +20,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
 input,select,textarea{width:100%;padding:12px;border:1px solid #cbd8cf;border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
 textarea{min-height:70px}form button{width:100%;margin-top:14px}
 .row{display:flex;justify-content:space-between;gap:10px;align-items:center}.muted{color:var(--muted);font-size:12px}.job{border-top:1px solid var(--line);padding:12px 0}.pill{font-size:11px;background:#e8f0eb;padding:5px 8px;border-radius:20px}
-.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.actions button{font-size:13px;padding:8px 10px}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}.actions button{font-size:13px;padding:8px 10px}.part-row{display:grid;grid-template-columns:minmax(0,1fr) 82px 42px;gap:7px;align-items:end;margin:8px 0}.part-row label{margin:0 0 4px}.part-row button{padding:10px}.report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.report-box{background:#edf4ef;padding:10px;border-radius:10px}.report-box b{display:block;margin-top:3px;font-size:17px}
 h2{font-size:18px;margin:4px 0 12px}.empty{color:var(--muted);text-align:center;padding:20px}
 @media(min-width:600px){main{padding:20px}.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
@@ -55,9 +55,10 @@ h2{font-size:18px;margin:4px 0 12px}.empty{color:var(--muted);text-align:center;
 <label>समस्या *</label><select name="problem" required><option value="">समस्या चुनें</option><option>Display</option><option>Charging</option><option>Battery</option><option>Dead Phone</option><option>Speaker / Mic</option><option>Software</option><option>Water Damage</option><option>Board Repair</option><option>Other</option></select>
 <label>जाँच / रिपेयर नोट</label><textarea name="notes"></textarea>
 <div class="grid"><div><label>कुल चार्ज (₹)</label><input name="total" type="number" min="0" value="0" required></div><div><label>एडवांस (₹)</label><input name="paid" type="number" min="0" value="0" required></div></div>
-<label>रिपेयर में इस्तेमाल पार्ट (वैकल्पिक)</label><select id="repairPartSelect"><option value="">कोई पार्ट नहीं</option></select>
-<div><label>पार्ट की मात्रा</label><input id="repairPartQty" type="number" min="1" value="1"></div>
-<p class="muted">पार्ट चुनने पर सेव करते ही स्टॉक अपने आप कम होगा और उसकी खरीद लागत मुनाफे में जुड़ेगी।</p>
+<label>रिपेयर में इस्तेमाल पार्ट्स (एक से अधिक जोड़ सकते हैं)</label>
+<div id="repairPartsRows"></div>
+<div class="actions"><button type="button" onclick="addRepairPartRow()">＋ एक और पार्ट जोड़ें</button></div>
+<p class="muted">हर चुने गए पार्ट की मात्रा सेव करते ही स्टॉक से अपने आप घटेगी। एक ही जॉब में Display, Battery, Charging Jack आदि कई पार्ट जोड़ सकते हैं।</p>
 <button class="primary">जॉब कार्ड सेव करें</button>
 </form></div></section>
 <section id="jobs" class="page"><div class="card"><h2>रिपेयर रिकॉर्ड</h2><input id="jobSearch" placeholder="नाम, नंबर, जॉब नंबर खोजें"><div id="jobList"></div></div></section>
@@ -70,7 +71,14 @@ h2{font-size:18px;margin:4px 0 12px}.empty{color:var(--muted);text-align:center;
 </section>
 <section id="accounts" class="page">
 <div class="card"><h2>दुकान का खर्च दर्ज करें</h2><form id="expenseForm"><label>खर्च का विवरण</label><input name="name" required><label>रकम ₹</label><input name="amount" type="number" min="1" required><button class="primary">खर्च सेव करें</button></form></div>
-<div class="card"><h2>रिपोर्ट</h2><div id="report"></div><h2 style="margin-top:18px">खर्च रिकॉर्ड</h2><div id="expenseList"></div></div>
+<div class="card"><h2>महीने और साल का हिसाब</h2>
+<label>महीना चुनें</label><input id="reportMonth" type="month">
+<div id="report"></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+<label>साल चुनें</label><select id="reportYear"></select>
+<div id="yearReport"></div>
+</div>
+<div class="card"><h2>खर्च रिकॉर्ड</h2><div id="expenseList"></div></div>
 </section>
 <section id="backup" class="page">
 <div class="card"><h2>डेटा बैकअप</h2><p class="muted">अपने रिकॉर्ड की JSON फाइल डाउनलोड करके सुरक्षित रखें। फोन बदलने या डेटा हटने पर इसी फाइल से रिकॉर्ड वापस ला सकते हैं।</p><button class="primary" id="exportBtn">बैकअप डाउनलोड करें</button><label>पुराना बैकअप वापस लाएँ</label><input type="file" id="importFile" accept=".json,application/json"><p class="muted">ध्यान दें: अभी ऑटो क्लाउड सिंक सक्रिय नहीं है। बैकअप फाइल Google Drive में खुद अपलोड कर सकते हैं।</p></div>
@@ -80,6 +88,17 @@ h2{font-size:18px;margin:4px 0 12px}.empty{color:var(--muted);text-align:center;
 <script>
 const KEY='fcm_store_v1';
 let db=JSON.parse(localStorage.getItem(KEY)||'{"jobs":[],"stock":[],"expenses":[]}');db.sales=db.sales||[];
+db.jobs=db.jobs||[];db.stock=db.stock||[];db.expenses=db.expenses||[];
+function localDateParts(d=new Date()){return {y:d.getFullYear(),m:String(d.getMonth()+1).padStart(2,'0'),d:String(d.getDate()).padStart(2,'0')}}
+function localDateKey(){let p=localDateParts();return `${p.y}-${p.m}-${p.d}`}
+function recordDateKey(x){
+ if(x.stamp){let d=new Date(Number(x.stamp));if(!isNaN(d))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+ let s=String(x.date||'');let m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+ if(m)return `${m[3]}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`;
+ let d=new Date(s);if(!isNaN(d))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ return '';
+}
+function jobParts(j){if(Array.isArray(j.usedParts))return j.usedParts;if(j.usedPart)return [j.usedPart];return []}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function money(n){return '₹'+Number(n||0).toLocaleString('en-IN')}
 function show(id){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page===id))}
@@ -87,37 +106,54 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.page))
 function render(){
  const paid=db.jobs.reduce((s,j)=>s+j.paid,0),due=db.jobs.reduce((s,j)=>s+Math.max(0,j.total-j.paid),0),exp=db.expenses.reduce((s,e)=>s+e.amount,0);
  const ss=document.getElementById('saleItem');if(ss){const old=ss.value;ss.innerHTML='<option value="">आइटम चुनें</option>'+db.stock.map(s=>`<option value="${s.id}">${esc(s.name)} — उपलब्ध ${s.qty} — खरीद ${money(s.cost)}</option>`).join('');if(db.stock.some(s=>String(s.id)===old))ss.value=old;}
-  const ps=document.getElementById('repairPartSelect');
- if(ps){const old=ps.value;ps.innerHTML='<option value="">कोई पार्ट नहीं</option>'+db.stock.map(s=>`<option value="${s.id}">${esc(s.name)} — उपलब्ध ${s.qty} — लागत ${money(s.cost)}</option>`).join('');if(db.stock.some(s=>String(s.id)===old))ps.value=old;}
+  renderRepairPartOptions();
  sJobs.textContent=db.jobs.length;sPaid.textContent=money(paid);sDue.textContent=money(due);sExpense.textContent=money(exp);
  homeJobs.innerHTML=db.jobs.slice(0,4).map(j=>`<div class="job"><b>${esc(j.customer)}</b> · ${esc(j.model)}<div class="muted">${j.id} · ${esc(j.status)}</div></div>`).join('')||'अभी कोई जॉब नहीं है।';
  drawJobs();drawStock();drawAccounts();drawSales();
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function renderRepairPartOptions(){
+ document.querySelectorAll('.repair-part-select').forEach(ps=>{
+  const old=ps.value;ps.innerHTML='<option value="">पार्ट चुनें</option>'+db.stock.map(s=>`<option value="${s.id}">${esc(s.name)} — उपलब्ध ${s.qty} — लागत ${money(s.cost)}</option>`).join('');
+  if(db.stock.some(s=>String(s.id)===old))ps.value=old;
+ });
+}
+function addRepairPartRow(){
+ const wrap=document.getElementById('repairPartsRows');if(!wrap)return;
+ const row=document.createElement('div');row.className='part-row';
+ row.innerHTML=`<div><label>पार्ट</label><select class="repair-part-select"><option value="">पार्ट चुनें</option></select></div><div><label>मात्रा</label><input class="repair-part-qty" type="number" min="1" value="1"></div><button type="button" class="danger" aria-label="हटाएँ" onclick="this.parentElement.remove()">×</button>`;
+ wrap.appendChild(row);renderRepairPartOptions();
+}
+function collectRepairParts(){
+ const rows=[...document.querySelectorAll('#repairPartsRows .part-row')], chosen=[];
+ for(const row of rows){
+  const id=row.querySelector('.repair-part-select').value;if(!id)continue;
+  const qty=Math.max(1,Number(row.querySelector('.repair-part-qty').value)||1);
+  const item=db.stock.find(x=>String(x.id)===String(id));if(!item)throw new Error('चुना हुआ पार्ट स्टॉक में नहीं मिला।');
+  const existing=chosen.find(x=>String(x.id)===String(item.id));
+  if(existing)existing.qty+=qty;else chosen.push({id:item.id,qty,item});
+ }
+ for(const p of chosen)if(p.item.qty<p.qty)throw new Error(`${p.item.name} का स्टॉक पर्याप्त नहीं है। उपलब्ध: ${p.item.qty}, चाहिए: ${p.qty}`);
+ return chosen;
+}
 jobForm.onsubmit=e=>{
  e.preventDefault();
  let f=new FormData(jobForm),total=+f.get('total'),paid=+f.get('paid');
  if(paid>total)return alert('एडवांस कुल चार्ज से ज्यादा नहीं हो सकता।');
- const partId=document.getElementById('repairPartSelect').value;
- const partQty=Math.max(1,Number(document.getElementById('repairPartQty').value)||1);
- let usedPart=null;
- if(partId){
-   const item=db.stock.find(x=>String(x.id)===String(partId));
-   if(!item)return alert('चुना हुआ पार्ट स्टॉक में नहीं मिला।');
-   if(item.qty<partQty)return alert('इस पार्ट का स्टॉक पर्याप्त नहीं है। उपलब्ध मात्रा: '+item.qty);
-   usedPart={name:item.name,qty:partQty,unitCost:item.cost,totalCost:item.cost*partQty};
-   item.qty-=partQty;
- }
- db.jobs.unshift({id:'FCM-'+Date.now().toString().slice(-7),date:new Date().toLocaleDateString('en-IN'),customer:f.get('customer'),phone:f.get('phone'),model:f.get('model'),imei:f.get('imei'),problem:f.get('problem'),notes:f.get('notes'),total,paid,status:'Pending',usedPart});
- jobForm.reset();document.getElementById('repairPartQty').value=1;save();show('jobs');alert('जॉब कार्ड सेव हो गया।'+(usedPart?' पार्ट स्टॉक से घटा दिया गया।':''));
+ let chosen;try{chosen=collectRepairParts()}catch(err){return alert(err.message)}
+ const usedParts=chosen.map(p=>({stockId:p.item.id,name:p.item.name,qty:p.qty,unitCost:Number(p.item.cost)||0,totalCost:(Number(p.item.cost)||0)*p.qty}));
+ chosen.forEach(p=>p.item.qty-=p.qty);
+ const now=Date.now();
+ db.jobs.unshift({id:'FCM-'+now.toString().slice(-7),date:new Date().toLocaleDateString('en-IN'),stamp:now,customer:f.get('customer'),phone:f.get('phone'),model:f.get('model'),imei:f.get('imei'),problem:f.get('problem'),notes:f.get('notes'),total,paid,status:'Pending',usedParts,payments:paid>0?[{amount:paid,stamp:now,date:new Date().toLocaleDateString('en-IN')}]:[]});
+ jobForm.reset();document.getElementById('repairPartsRows').innerHTML='';addRepairPartRow();save();show('jobs');alert('जॉब कार्ड सेव हो गया। इस्तेमाल किए गए सभी पार्ट्स स्टॉक से घटा दिए गए।');
 };
-function drawJobs(){let q=(jobSearch.value||'').toLowerCase();jobList.innerHTML=db.jobs.filter(j=>(j.customer+j.phone+j.id+j.model).toLowerCase().includes(q)).map(j=>`<div class="job"><div class="row"><b>${esc(j.customer)}</b><span class="pill">${esc(j.status)}</span></div><div class="muted">${j.id} · ${j.date} · ${esc(j.phone)}</div><div>${esc(j.model)} — ${esc(j.problem)}</div>${j.usedPart?`<div class="muted">पार्ट: ${esc(j.usedPart.name)} × ${j.usedPart.qty} · लागत ${money(j.usedPart.totalCost)}</div>`:''}<div class="muted">कुल ${money(j.total)} · जमा ${money(j.paid)} · बाकी ${money(j.total-j.paid)}</div><label>स्टेटस</label><select onchange="changeStatus('${j.id}',this.value)">${['Pending','Repairing','Ready','Delivered'].map(s=>`<option ${j.status===s?'selected':''}>${s}</option>`).join('')}</select><div class="actions"><button onclick="receipt('${j.id}')">रसीद / प्रिंट</button><button onclick="payment('${j.id}')">भुगतान जोड़ें</button><button onclick="shareJob('${j.id}')">WhatsApp शेयर</button><button onclick="editJob('${j.id}')">एडिट</button><button class="danger" onclick="deleteJob('${j.id}')">डिलीट</button></div></div>`).join('')||'<div class="empty">कोई रिकॉर्ड नहीं मिला।</div>'}
+function drawJobs(){let q=(jobSearch.value||'').toLowerCase();jobList.innerHTML=db.jobs.filter(j=>(j.customer+j.phone+j.id+j.model).toLowerCase().includes(q)).map(j=>`<div class="job"><div class="row"><b>${esc(j.customer)}</b><span class="pill">${esc(j.status)}</span></div><div class="muted">${j.id} · ${j.date} · ${esc(j.phone)}</div><div>${esc(j.model)} — ${esc(j.problem)}</div>${jobParts(j).length?`<div class="muted">पार्ट्स: ${jobParts(j).map(p=>`${esc(p.name)} × ${p.qty}`).join(', ')} · लागत ${money(jobParts(j).reduce((a,p)=>a+(Number(p.totalCost)||0),0))}</div>`:''}<div class="muted">कुल ${money(j.total)} · जमा ${money(j.paid)} · बाकी ${money(j.total-j.paid)}</div><label>स्टेटस</label><select onchange="changeStatus('${j.id}',this.value)">${['Pending','Repairing','Ready','Delivered'].map(s=>`<option ${j.status===s?'selected':''}>${s}</option>`).join('')}</select><div class="actions"><button onclick="receipt('${j.id}')">रसीद / प्रिंट</button><button onclick="payment('${j.id}')">भुगतान जोड़ें</button><button onclick="shareJob('${j.id}')">WhatsApp शेयर</button><button onclick="editJob('${j.id}')">एडिट</button><button class="danger" onclick="deleteJob('${j.id}')">डिलीट</button></div></div>`).join('')||'<div class="empty">कोई रिकॉर्ड नहीं मिला।</div>'}
 
 function editJob(id){let j=db.jobs.find(x=>x.id===id);if(!j)return;let customer=prompt('ग्राहक का नाम',j.customer);if(customer===null)return;let phone=prompt('मोबाइल नंबर',j.phone);if(phone===null)return;let model=prompt('फोन मॉडल',j.model);if(model===null)return;let problem=prompt('समस्या',j.problem);if(problem===null)return;let notes=prompt('रिपेयर नोट',j.notes||'');if(notes===null)return;let total=Number(prompt('कुल चार्ज ₹',j.total));if(!Number.isFinite(total)||total<0)return alert('चार्ज सही नहीं');let paid=Number(prompt('जमा भुगतान ₹',j.paid));if(!Number.isFinite(paid)||paid<0||paid>total)return alert('जमा राशि सही नहीं');if(j.usedPart){let cost=Number(prompt('इस्तेमाल पार्ट की कुल लागत ₹ (स्टॉक मात्रा/पार्ट नहीं बदलेंगे)',j.usedPart.totalCost));if(!Number.isFinite(cost)||cost<0)return alert('पार्ट लागत सही नहीं');j.usedPart.totalCost=cost;j.usedPart.unitCost=j.usedPart.qty?cost/j.usedPart.qty:cost;}Object.assign(j,{customer,phone,model,problem,notes,total,paid});save();alert('जॉब कार्ड अपडेट हुआ।');}
-function deleteJob(id){let j=db.jobs.find(x=>x.id===id);if(!j)return;if(!confirm('यह जॉब कार्ड हटाएँ? इस्तेमाल पार्ट वापस स्टॉक में जोड़ा जाएगा।'))return;if(j.usedPart){let s=db.stock.find(x=>x.name===j.usedPart.name);if(s)s.qty+=Number(j.usedPart.qty||0);}db.jobs=db.jobs.filter(x=>x.id!==id);save();}
+function deleteJob(id){let j=db.jobs.find(x=>x.id===id);if(!j)return;if(!confirm('यह जॉब कार्ड हटाएँ? इस्तेमाल पार्ट्स वापस स्टॉक में जोड़े जाएँगे।'))return;jobParts(j).forEach(p=>{let s=db.stock.find(x=>String(x.id)===String(p.stockId))||db.stock.find(x=>x.name===p.name);if(s)s.qty+=Number(p.qty||0)});db.jobs=db.jobs.filter(x=>x.id!==id);save();}
 function changeStatus(id,v){let j=db.jobs.find(x=>x.id===id);if(j){j.status=v;save()}}
-function receipt(id){let j=db.jobs.find(x=>x.id===id);let w=window.open('','_blank');if(!w)return alert('ब्राउज़र में पॉपअप अनुमति दें।');w.document.write(`<html><meta name="viewport" content="width=device-width"><title>Job Receipt</title><body style="font:16px Arial;padding:20px"><h2>FRIENDS CHOICE MOBILE</h2><h3>REPAIR JOB CARD</h3><hr><p>Job: ${esc(j.id)}</p><p>Date: ${esc(j.date)}</p><p>Customer: ${esc(j.customer)}</p><p>Phone: ${esc(j.phone)}</p><p>Model: ${esc(j.model)}</p><p>IMEI: ${esc(j.imei||'-')}</p><p>Problem: ${esc(j.problem)}</p><p>Notes: ${esc(j.notes||'-')}</p>${j.usedPart?`<p>Part used: ${esc(j.usedPart.name)} × ${j.usedPart.qty}</p>`:''}<hr><p>Total: ${money(j.total)}</p><p>Paid: ${money(j.paid)}</p><h3>Balance: ${money(j.total-j.paid)}</h3><p>Status: ${esc(j.status)}</p><br><p>Customer Signature: __________</p><script>window.print()<\/script></body></html>`);w.document.close()}
-function payment(id){let j=db.jobs.find(x=>x.id===id),v=prompt('कितना भुगतान प्राप्त हुआ? बाकी: '+money(j.total-j.paid));if(v===null)return;v=Number(v);if(!Number.isFinite(v)||v<0||j.paid+v>j.total)return alert('रकम सही दर्ज करें।');j.paid+=v;save()}
+function receipt(id){let j=db.jobs.find(x=>x.id===id);let w=window.open('','_blank');if(!w)return alert('ब्राउज़र में पॉपअप अनुमति दें।');w.document.write(`<html><meta name="viewport" content="width=device-width"><title>Job Receipt</title><body style="font:16px Arial;padding:20px"><h2>FRIENDS CHOICE MOBILE</h2><h3>REPAIR JOB CARD</h3><hr><p>Job: ${esc(j.id)}</p><p>Date: ${esc(j.date)}</p><p>Customer: ${esc(j.customer)}</p><p>Phone: ${esc(j.phone)}</p><p>Model: ${esc(j.model)}</p><p>IMEI: ${esc(j.imei||'-')}</p><p>Problem: ${esc(j.problem)}</p><p>Notes: ${esc(j.notes||'-')}</p>${jobParts(j).length?`<p>Parts used:<br>${jobParts(j).map(p=>`${esc(p.name)} × ${p.qty} — ${money(p.totalCost)}`).join('<br>')}</p>`:''}<hr><p>Total: ${money(j.total)}</p><p>Paid: ${money(j.paid)}</p><h3>Balance: ${money(j.total-j.paid)}</h3><p>Status: ${esc(j.status)}</p><br><p>Customer Signature: __________</p><script>window.print()<\/script></body></html>`);w.document.close()}
+function payment(id){let j=db.jobs.find(x=>x.id===id),v=prompt('कितना भुगतान प्राप्त हुआ? बाकी: '+money(j.total-j.paid));if(v===null)return;v=Number(v);if(!Number.isFinite(v)||v<0||j.paid+v>j.total)return alert('रकम सही दर्ज करें।');j.paid+=v;j.payments=j.payments||[];if(v>0)j.payments.push({amount:v,stamp:Date.now(),date:new Date().toLocaleDateString('en-IN')});save()}
 function shareJob(id){let j=db.jobs.find(x=>x.id===id),msg=`Friends Choice Mobile\\nJob: ${j.id}\\nCustomer: ${j.customer}\\nModel: ${j.model}\\nStatus: ${j.status}\\nBalance: ${money(j.total-j.paid)}`;window.open('https://wa.me/91'+j.phone.replace(/\\D/g,'')+'?text='+encodeURIComponent(msg),'_blank')}
 jobSearch.oninput=drawJobs;
 
@@ -130,18 +166,55 @@ function editSale(id){let s=db.sales.find(x=>x.id===id);if(!s)return;let q=Numbe
 stockForm.onsubmit=e=>{e.preventDefault();let f=new FormData(stockForm);db.stock.push({id:Date.now(),name:f.get('name'),qty:+f.get('qty'),cost:+f.get('cost')});stockForm.reset();save()};
 function drawStock(){stockList.innerHTML=db.stock.map(s=>`<div class="job"><div class="row"><b>${esc(s.name)}</b><b>${s.qty} नग</b></div><div class="muted">खरीद कीमत ${money(s.cost)}</div><div class="actions"><button onclick="stockChange(${s.id},1)">+1</button><button onclick="stockChange(${s.id},-1)">−1</button><button class="danger" onclick="removeStock(${s.id})">हटाएँ</button></div></div>`).join('')||'<div class="empty">अभी स्टॉक नहीं जोड़ा गया।</div>'}
 function stockChange(id,n){let s=db.stock.find(x=>x.id===id);s.qty=Math.max(0,s.qty+n);save()}function removeStock(id){if(confirm('यह आइटम हटाएँ?')){db.stock=db.stock.filter(x=>x.id!==id);save()}}
-expenseForm.onsubmit=e=>{e.preventDefault();let f=new FormData(expenseForm);db.expenses.unshift({name:f.get('name'),amount:+f.get('amount'),date:new Date().toLocaleDateString('en-IN')});expenseForm.reset();save()};
-function drawAccounts(){
- let rev=db.jobs.reduce((s,j)=>s+j.paid,0),ex=db.expenses.reduce((s,e)=>s+e.amount,0),due=db.jobs.reduce((s,j)=>s+j.total-j.paid,0);
- let billed=db.jobs.reduce((s,j)=>s+j.total,0),partsCost=db.jobs.reduce((s,j)=>s+(j.usedPart?.totalCost||0),0);
- let gross=billed-partsCost;
- report.innerHTML=`<p>कुल बिलिंग: <b>${money(billed)}</b></p><p>प्राप्त भुगतान: <b>${money(rev)}</b></p><p>कुल बकाया: <b>${money(due)}</b></p><p>इस्तेमाल पार्ट्स की लागत: <b>${money(partsCost)}</b></p><p>अनुमानित ग्रॉस मार्जिन: <b>${money(gross)}</b></p><p>दर्ज खर्च: <b>${money(ex)}</b></p><p>प्राप्त भुगतान − दर्ज खर्च: <b>${money(rev-ex)}</b></p><p class="muted">यह अनुमानित रिपोर्ट है। स्टॉक खरीद को खर्च में दोबारा दर्ज न करें यदि पार्ट की लागत पहले से जॉब में दर्ज है।</p>`;
- expenseList.innerHTML=db.expenses.map(x=>`<div class="job row"><span>${esc(x.name)} <small class="muted">${x.date}</small></span><b>${money(x.amount)}</b></div>`).join('')||'<div class="empty">खर्च दर्ज नहीं है।</div>'
+expenseForm.onsubmit=e=>{e.preventDefault();let f=new FormData(expenseForm);db.expenses.unshift({name:f.get('name'),amount:+f.get('amount'),date:new Date().toLocaleDateString('en-IN'),stamp:Date.now()});expenseForm.reset();save()};
+function sum(list,fn){return list.reduce((a,x)=>a+(Number(fn(x))||0),0)}
+function partsCostFor(j){return sum(jobParts(j),p=>p.totalCost)}
+function receivedInPeriod(j,period){
+ if(Array.isArray(j.payments)&&j.payments.length)return sum(j.payments,p=>recordDateKey(p).startsWith(period)?p.amount:0);
+ return recordDateKey(j).startsWith(period)?Number(j.paid)||0:0;
 }
+function drawAccounts(){
+ const monthInput=document.getElementById('reportMonth'),yearSelect=document.getElementById('reportYear');
+ if(!monthInput.value)monthInput.value=localDateKey().slice(0,7);
+ const thisYear=Number(localDateKey().slice(0,4));
+ const years=new Set([thisYear]);
+ [...db.jobs,...db.sales,...db.expenses].forEach(x=>{let k=recordDateKey(x);if(k)years.add(Number(k.slice(0,4)))});
+ const wantedYear=yearSelect.value||String(thisYear);
+ yearSelect.innerHTML=[...years].sort((a,b)=>b-a).map(y=>`<option value="${y}">${y}</option>`).join('');
+ yearSelect.value=years.has(Number(wantedYear))?wantedYear:String(thisYear);
+ const monthKey=monthInput.value, yearKey=yearSelect.value;
+ const jobsM=db.jobs.filter(x=>recordDateKey(x).slice(0,7)===monthKey);
+ const salesM=db.sales.filter(x=>recordDateKey(x).slice(0,7)===monthKey);
+ const expensesM=db.expenses.filter(x=>recordDateKey(x).slice(0,7)===monthKey);
+ const billed=sum(jobsM,x=>x.total),received=sum(jobsM,x=>receivedInPeriod(x,monthKey)),due=sum(jobsM,x=>Math.max(0,x.total-x.paid));
+ const repairPartCost=sum(jobsM,partsCostFor),salesTotal=sum(salesM,x=>x.total),salesProfit=sum(salesM,x=>x.total-(Number(x.cost)||0)*x.qty);
+ const expenseTotal=sum(expensesM,x=>x.amount),monthProfit=(billed-repairPartCost)+salesProfit-expenseTotal;
+ report.innerHTML=`<h3>${esc(monthKey)} का हिसाब</h3><div class="report-grid">
+ <div class="report-box">रिपेयर बिलिंग<b>${money(billed)}</b></div><div class="report-box">रिपेयर भुगतान<b>${money(received)}</b></div>
+ <div class="report-box">रिपेयर बकाया<b>${money(due)}</b></div><div class="report-box">रिपेयर पार्ट लागत<b>${money(repairPartCost)}</b></div>
+ <div class="report-box">पार्ट्स / सामान बिक्री<b>${money(salesTotal)}</b></div><div class="report-box">सेल्स अनुमानित मुनाफा<b>${money(salesProfit)}</b></div>
+ <div class="report-box">दुकान खर्च<b>${money(expenseTotal)}</b></div><div class="report-box">अनुमानित शुद्ध मुनाफा<b>${money(monthProfit)}</b></div>
+ </div><p class="muted">इस महीने: ${jobsM.length} जॉब कार्ड · ${salesM.length} बिक्री · ${expensesM.length} खर्च एंट्री। पुराने रिकॉर्ड की तारीख से रिपोर्ट बनाई जाती है।</p>`;
+ const jobsY=db.jobs.filter(x=>recordDateKey(x).slice(0,4)===yearKey),salesY=db.sales.filter(x=>recordDateKey(x).slice(0,4)===yearKey),expensesY=db.expenses.filter(x=>recordDateKey(x).slice(0,4)===yearKey);
+ const billedY=sum(jobsY,x=>x.total),receivedY=sum(jobsY,x=>receivedInPeriod(x,yearKey)),dueY=sum(jobsY,x=>Math.max(0,x.total-x.paid)),partCostY=sum(jobsY,partsCostFor);
+ const salesTotalY=sum(salesY,x=>x.total),salesProfitY=sum(salesY,x=>x.total-(Number(x.cost)||0)*x.qty),expenseTotalY=sum(expensesY,x=>x.amount);
+ const yearProfit=(billedY-partCostY)+salesProfitY-expenseTotalY;
+ const months=Array.from({length:12},(_,i)=>{let k=`${yearKey}-${String(i+1).padStart(2,'0')}`;let jm=jobsY.filter(x=>recordDateKey(x).slice(0,7)===k),sm=salesY.filter(x=>recordDateKey(x).slice(0,7)===k),em=expensesY.filter(x=>recordDateKey(x).slice(0,7)===k);let r=sum(jm,x=>x.total),pc=sum(jm,partsCostFor),sp=sum(sm,x=>x.total-(Number(x.cost)||0)*x.qty),ex=sum(em,x=>x.amount);return `<div class="job"><div class="row"><b>${new Date(Number(yearKey),i,1).toLocaleDateString('hi-IN',{month:'long'})}</b><b>${money((r-pc)+sp-ex)}</b></div><div class="muted">रिपेयर बिल ${money(r)} · सेल्स ${money(sum(sm,x=>x.total))} · खर्च ${money(ex)}</div></div>`}).join('');
+ yearReport.innerHTML=`<h3>${yearKey} का सालाना हिसाब</h3><div class="report-grid">
+ <div class="report-box">रिपेयर बिलिंग<b>${money(billedY)}</b></div><div class="report-box">प्राप्त भुगतान<b>${money(receivedY)}</b></div>
+ <div class="report-box">बकाया<b>${money(dueY)}</b></div><div class="report-box">रिपेयर पार्ट लागत<b>${money(partCostY)}</b></div>
+ <div class="report-box">कुल सेल्स<b>${money(salesTotalY)}</b></div><div class="report-box">सेल्स मुनाफा<b>${money(salesProfitY)}</b></div>
+ <div class="report-box">कुल खर्च<b>${money(expenseTotalY)}</b></div><div class="report-box">अनुमानित शुद्ध मुनाफा<b>${money(yearProfit)}</b></div>
+ </div><h3 style="margin-top:16px">महीनेवार मुनाफा</h3>${months}`;
+ expenseList.innerHTML=db.expenses.map(x=>`<div class="job row"><span>${esc(x.name)} <small class="muted">${x.date}</small></span><b>${money(x.amount)}</b></div>`).join('')||'<div class="empty">खर्च दर्ज नहीं है।</div>';
+}
+document.getElementById('reportMonth').onchange=drawAccounts;
+document.getElementById('reportYear').onchange=drawAccounts;
 exportBtn.onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='FriendsChoiceMobile-Backup.json';a.click();URL.revokeObjectURL(a.href)};
 importFile.onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.jobs)||!Array.isArray(x.stock)||!Array.isArray(x.expenses))throw 0;if(confirm('मौजूदा डेटा की जगह बैकअप डेटा लोड करें?')){db=x;save();alert('बैकअप वापस आ गया।')}}catch{alert('यह बैकअप फाइल सही नहीं है।')}};
 let installPrompt;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;installBtn.hidden=false});installBtn.onclick=async()=>{if(installPrompt){installPrompt.prompt();installPrompt=null}else alert('Chrome मेन्यू ⋮ से Add to Home screen चुनें।')};
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').then(r=>r.update()).catch(()=>{});
+addRepairPartRow();
 render();
 </script>
 </body></html>
