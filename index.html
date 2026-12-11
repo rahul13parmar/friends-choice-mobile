@@ -109,15 +109,29 @@ db.jobs=db.jobs||[];db.stock=db.stock||[];db.expenses=db.expenses||[];
 function localDateParts(d=new Date()){return {y:d.getFullYear(),m:String(d.getMonth()+1).padStart(2,'0'),d:String(d.getDate()).padStart(2,'0')}}
 function localDateKey(){let p=localDateParts();return `${p.y}-${p.m}-${p.d}`}
 function recordDateKey(x){
- // Prefer the date displayed on the record (DD/MM/YYYY) to avoid stale or malformed stamps.
- let s=String(x.date||'').trim();
+ // Canonical date for reports: stored display date is DD/MM/YYYY in this app.
+ const s=String(x.date||'').trim();
  let m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
  if(m){const day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);const d=new Date(year,month-1,day);if(d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day)return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;}
  m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
  if(m)return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
- if(x.stamp!==undefined&&x.stamp!==null&&x.stamp!==''){let n=Number(x.stamp);if(Number.isFinite(n)){if(n>0&&n<1000000000000)n*=1000;let d=new Date(n);if(!isNaN(d))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}}
- let d=new Date(s);if(!isNaN(d))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ return recordStampDateKey(x)||'';
+}
+function recordStampDateKey(x){
+ if(x&&x.stamp!==undefined&&x.stamp!==null&&x.stamp!==''){let n=Number(x.stamp);if(Number.isFinite(n)&&n>0){if(n<1000000000000)n*=1000;const d=new Date(n);if(!isNaN(d))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}}
  return '';
+}
+function recordIsToday(x){
+ const today=localDateKey();
+ // Accept either the displayed DD/MM/YYYY date or the creation timestamp.
+ // This prevents a stale/legacy date string from hiding a job created today.
+ if(recordDateKey(x)===today||recordStampDateKey(x)===today)return true;
+ const s=String(x&&x.date||'').trim(),m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+ if(m){const a=Number(m[1]),b=Number(m[2]),y=Number(m[3]);
+  const candidates=[`${y}-${String(b).padStart(2,'0')}-${String(a).padStart(2,'0')}`,`${y}-${String(a).padStart(2,'0')}-${String(b).padStart(2,'0')}`];
+  return candidates.includes(today);
+ }
+ return false;
 }
 function jobParts(j){if(Array.isArray(j.usedParts))return j.usedParts;if(j.usedPart)return [j.usedPart];return []}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
@@ -136,13 +150,9 @@ function render(){
 }
 function renderDashboard(){
  const today=localDateKey();
- // Compare the displayed Indian date first, then use the normalized date parser.
- // This avoids timestamp/time-zone differences for existing job cards.
- const todayDisplay=new Date().toLocaleDateString('en-IN');
- const isTodayRecord=x=>String(x.date||'').trim()===todayDisplay || recordDateKey(x)===today;
- const salesToday=db.sales.filter(isTodayRecord);
- const jobsToday=db.jobs.filter(isTodayRecord);
- const expensesToday=db.expenses.filter(isTodayRecord);
+ const salesToday=db.sales.filter(x=>recordDateKey(x)===today);
+ const jobsToday=db.jobs.filter(recordIsToday);
+ const expensesToday=db.expenses.filter(x=>recordDateKey(x)===today);
  const salesTotal=sum(salesToday,x=>x.total);
  const salesProfit=sum(salesToday,x=>Number(x.total)-(Number(x.cost)||0)*(Number(x.qty)||0));
  const repairBilled=sum(jobsToday,x=>x.total);
