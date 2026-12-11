@@ -136,9 +136,13 @@ function render(){
 }
 function renderDashboard(){
  const today=localDateKey();
- const salesToday=db.sales.filter(x=>recordDateKey(x)===today);
- const jobsToday=db.jobs.filter(x=>recordDateKey(x)===today);
- const expensesToday=db.expenses.filter(x=>recordDateKey(x)===today);
+ // Compare the displayed Indian date first, then use the normalized date parser.
+ // This avoids timestamp/time-zone differences for existing job cards.
+ const todayDisplay=new Date().toLocaleDateString('en-IN');
+ const isTodayRecord=x=>String(x.date||'').trim()===todayDisplay || recordDateKey(x)===today;
+ const salesToday=db.sales.filter(isTodayRecord);
+ const jobsToday=db.jobs.filter(isTodayRecord);
+ const expensesToday=db.expenses.filter(isTodayRecord);
  const salesTotal=sum(salesToday,x=>x.total);
  const salesProfit=sum(salesToday,x=>Number(x.total)-(Number(x.cost)||0)*(Number(x.qty)||0));
  const repairBilled=sum(jobsToday,x=>x.total);
