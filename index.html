@@ -38,12 +38,28 @@ h2{font-size:18px;margin:4px 0 12px}.empty{color:var(--muted);text-align:center;
 </nav>
 <main>
 <section id="home" class="page active">
-<div class="grid">
-<div class="stat">कुल जॉब<b id="sJobs">0</b></div><div class="stat">बकाया<b id="sDue">₹0</b></div>
-<div class="stat">प्राप्त भुगतान<b id="sPaid">₹0</b></div><div class="stat">खर्च<b id="sExpense">₹0</b></div>
+<div class="card" style="background:linear-gradient(135deg,#176b48,#23865d);color:#fff;border:0">
+<div class="row"><div><div style="font-size:13px;opacity:.9">आज का बिजनेस सारांश</div><h2 style="font-size:24px;margin:5px 0">Business Dashboard</h2><div id="dashDate" style="font-size:12px;opacity:.85"></div></div><span style="font-size:30px">📊</span></div>
+<div style="font-size:12px;opacity:.9;margin-top:12px">आज की कुल बिक्री + रिपेयर बिलिंग</div><div id="dashRevenue" style="font-size:30px;font-weight:750">₹0</div>
 </div>
-<div class="card"><h2>आज की दुकान</h2><div id="homeJobs" class="muted">अभी कोई जॉब नहीं है।</div></div>
-<div class="card"><b>शुरुआत करें</b><p class="muted">नया ग्राहक जोड़ें, रिपेयर स्टेटस अपडेट करें और बिल की जानकारी रखें।</p><button class="primary" onclick="show('new')">＋ नया जॉब कार्ड</button></div>
+<div class="grid">
+<div class="stat">आज की सेल्स<b id="dashSales">₹0</b></div>
+<div class="stat">आज की रिपेयर बिलिंग<b id="dashRepair">₹0</b></div>
+<div class="stat">आज का खर्च<b id="dashExpense">₹0</b></div>
+<div class="stat">अनुमानित लाभ<b id="dashProfit">₹0</b></div>
+<div class="stat">कुल रिपेयर जॉब<b id="sJobs">0</b></div>
+<div class="stat">कुल बकाया<b id="sDue">₹0</b></div>
+<div class="stat">प्राप्त भुगतान<b id="sPaid">₹0</b></div>
+<div class="stat">स्टॉक की लागत<b id="dashStock">₹0</b></div>
+</div>
+<div class="card"><h2>Quick Actions</h2><div class="grid">
+<button class="primary" onclick="show('new')">＋ नया जॉब</button>
+<button onclick="show('sales')">＋ नई सेल्स</button>
+<button onclick="show('stock')">＋ स्टॉक जोड़ें</button>
+<button onclick="show('accounts')">＋ खर्च दर्ज करें</button>
+</div></div>
+<div class="card"><h2>आज की रिपेयरिंग / हाल के जॉब</h2><div id="homeJobs" class="muted">अभी कोई जॉब नहीं है।</div></div>
+<div class="card"><b>ध्यान दें</b><p class="muted">अनुमानित लाभ रिकॉर्ड की गई बिलिंग, सामान की लागत और दर्ज खर्च के आधार पर है। वास्तविक नकद प्राप्ति और शुद्ध लाभ अलग हो सकते हैं।</p></div>
 </section>
 <section id="new" class="page">
 <div class="card"><h2>नया रिपेयर जॉब कार्ड</h2>
@@ -104,12 +120,34 @@ function money(n){return '₹'+Number(n||0).toLocaleString('en-IN')}
 function show(id){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.page===id))}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.page));
 function render(){
- const paid=db.jobs.reduce((s,j)=>s+j.paid,0),due=db.jobs.reduce((s,j)=>s+Math.max(0,j.total-j.paid),0),exp=db.expenses.reduce((s,e)=>s+e.amount,0);
+ const paid=db.jobs.reduce((s,j)=>s+(Number(j.paid)||0),0),due=db.jobs.reduce((s,j)=>s+Math.max(0,(Number(j.total)||0)-(Number(j.paid)||0)),0),exp=db.expenses.reduce((s,e)=>s+(Number(e.amount)||0),0);
  const ss=document.getElementById('saleItem');if(ss){const old=ss.value;ss.innerHTML='<option value="">आइटम चुनें</option>'+db.stock.map(s=>`<option value="${s.id}">${esc(s.name)} — उपलब्ध ${s.qty} — खरीद ${money(s.cost)}</option>`).join('');if(db.stock.some(s=>String(s.id)===old))ss.value=old;}
-  renderRepairPartOptions();
+ renderRepairPartOptions();
  sJobs.textContent=db.jobs.length;sPaid.textContent=money(paid);sDue.textContent=money(due);sExpense.textContent=money(exp);
+ renderDashboard();
  homeJobs.innerHTML=db.jobs.slice(0,4).map(j=>`<div class="job"><b>${esc(j.customer)}</b> · ${esc(j.model)}<div class="muted">${j.id} · ${esc(j.status)}</div></div>`).join('')||'अभी कोई जॉब नहीं है।';
  drawJobs();drawStock();drawAccounts();drawSales();
+}
+function renderDashboard(){
+ const today=localDateKey();
+ const salesToday=db.sales.filter(x=>recordDateKey(x)===today);
+ const jobsToday=db.jobs.filter(x=>recordDateKey(x)===today);
+ const expensesToday=db.expenses.filter(x=>recordDateKey(x)===today);
+ const salesTotal=sum(salesToday,x=>x.total);
+ const salesProfit=sum(salesToday,x=>Number(x.total)-(Number(x.cost)||0)*(Number(x.qty)||0));
+ const repairBilled=sum(jobsToday,x=>x.total);
+ const repairPartsCost=sum(jobsToday,partsCostFor);
+ const expenseTotal=sum(expensesToday,x=>x.amount);
+ const stockValue=sum(db.stock,x=>(Number(x.qty)||0)*(Number(x.cost)||0));
+ const revenue=salesTotal+repairBilled;
+ const estimatedProfit=(repairBilled-repairPartsCost)+salesProfit-expenseTotal;
+ document.getElementById('dashDate').textContent=new Date().toLocaleDateString('hi-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ document.getElementById('dashRevenue').textContent=money(revenue);
+ document.getElementById('dashSales').textContent=money(salesTotal);
+ document.getElementById('dashRepair').textContent=money(repairBilled);
+ document.getElementById('dashExpense').textContent=money(expenseTotal);
+ document.getElementById('dashProfit').textContent=money(estimatedProfit);
+ document.getElementById('dashStock').textContent=money(stockValue);
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function renderRepairPartOptions(){
