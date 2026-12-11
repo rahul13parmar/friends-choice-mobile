@@ -109,9 +109,13 @@ db.jobs=db.jobs||[];db.stock=db.stock||[];db.expenses=db.expenses||[];
 function localDateParts(d=new Date()){return {y:d.getFullYear(),m:String(d.getMonth()+1).padStart(2,'0'),d:String(d.getDate()).padStart(2,'0')}}
 function localDateKey(){let p=localDateParts();return `${p.y}-${p.m}-${p.d}`}
 function recordDateKey(x){
- if(x.stamp){let d=new Date(Number(x.stamp));if(!isNaN(d))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
- let s=String(x.date||'');let m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
- if(m)return `${m[3]}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`;
+ // Prefer the date displayed on the record (DD/MM/YYYY) to avoid stale or malformed stamps.
+ let s=String(x.date||'').trim();
+ let m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+ if(m){const day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);const d=new Date(year,month-1,day);if(d.getFullYear()===year&&d.getMonth()===month-1&&d.getDate()===day)return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;}
+ m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+ if(m)return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
+ if(x.stamp!==undefined&&x.stamp!==null&&x.stamp!==''){let n=Number(x.stamp);if(Number.isFinite(n)){if(n>0&&n<1000000000000)n*=1000;let d=new Date(n);if(!isNaN(d))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}}
  let d=new Date(s);if(!isNaN(d))return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
  return '';
 }
