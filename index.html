@@ -143,7 +143,7 @@ function render(){
  const paid=db.jobs.reduce((s,j)=>s+(Number(j.paid)||0),0),due=db.jobs.reduce((s,j)=>s+Math.max(0,(Number(j.total)||0)-(Number(j.paid)||0)),0),exp=db.expenses.reduce((s,e)=>s+(Number(e.amount)||0),0);
  const ss=document.getElementById('saleItem');if(ss){const old=ss.value;ss.innerHTML='<option value="">आइटम चुनें</option>'+db.stock.map(s=>`<option value="${s.id}">${esc(s.name)} — उपलब्ध ${s.qty} — खरीद ${money(s.cost)}</option>`).join('');if(db.stock.some(s=>String(s.id)===old))ss.value=old;}
  renderRepairPartOptions();
- sJobs.textContent=db.jobs.length;sPaid.textContent=money(paid);sDue.textContent=money(due);sExpense.textContent=money(exp);
+ sJobs.textContent=db.jobs.length;sPaid.textContent=money(paid);sDue.textContent=money(due);
  renderDashboard();
  homeJobs.innerHTML=db.jobs.slice(0,4).map(j=>`<div class="job"><b>${esc(j.customer)}</b> · ${esc(j.model)}<div class="muted">${j.id} · ${esc(j.status)}</div></div>`).join('')||'अभी कोई जॉब नहीं है।';
  drawJobs();drawStock();drawAccounts();drawSales();
